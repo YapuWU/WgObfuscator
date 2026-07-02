@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    Shared build settings for every project in the repo.
+    NOTE: we deliberately do NOT set <TargetFramework> here, because the MAUI app
+    multi-targets (TargetFrameworks) and setting a single TargetFramework globally
+    would break it. Each project declares its own target(s).
+  -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

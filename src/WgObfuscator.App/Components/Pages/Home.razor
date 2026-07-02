@@ -1,0 +1,156 @@
+@page "/"
+@implements IDisposable
+@inject IProxyController Controller
+@inject ProxyState State
+@inject ProxySettingsStore Store
+
+<div class="wrap">
+    <header class="head">
+        <div class="brand">
+            <span class="glyph">⇄</span>
+            <div>
+                <h1>WG Obfuscator</h1>
+                <p class="sub">WireGuard UDP relay &amp; obfuscation</p>
+            </div>
+        </div>
+    </header>
+
+    <section class="link-status @(State.Running ? "on" : "off")" aria-live="polite">
+        <div class="node">@(_o.Mode == ProxyMode.Client ? "WireGuard" : "Client(s)")</div>
+        <div class="wire">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <div class="node self">this device</div>
+        <div class="wire">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <div class="node">@(_o.Mode == ProxyMode.Client ? "Server proxy" : "WireGuard")</div>
+    </section>
+
+    <p class="status-line">@State.Status</p>
+
+    <fieldset class="card" disabled="@State.Running">
+        <label class="field">
+            <span>Role</span>
+            <div class="seg">
+                <button type="button" class="@(_o.Mode == ProxyMode.Client ? "sel" : "")"
+                        @onclick="() => _o.Mode = ProxyMode.Client">Client (on node A)</button>
+                <button type="button" class="@(_o.Mode == ProxyMode.Server ? "sel" : "")"
+                        @onclick="() => _o.Mode = ProxyMode.Server">Server (on node B)</button>
+            </div>
+        </label>
+
+        <div class="row">
+            <label class="field grow">
+                <span>Listen address</span>
+                <input @bind="_o.ListenAddress"
+                       placeholder="@(_o.Mode == ProxyMode.Client ? "127.0.0.1" : "0.0.0.0")" />
+            </label>
+            <label class="field port">
+                <span>Listen port</span>
+                <input type="number" min="1" max="65535" @bind="_o.ListenPort" />
+            </label>
+        </div>
+        <p class="hint">
+            @(_o.Mode == ProxyMode.Client
+                ? "The address your local WireGuard sends to. Point WireGuard's Endpoint here."
+                : "Public bind address. Open this UDP port in your firewall.")
+        </p>
+
+        <div class="row">
+            <label class="field grow">
+                <span>Remote address</span>
+                <input @bind="_o.RemoteAddress"
+                       placeholder="@(_o.Mode == ProxyMode.Client ? "vps.example.com" : "127.0.0.1")" />
+            </label>
+            <label class="field port">
+                <span>Remote port</span>
+                <input type="number" min="1" max="65535" @bind="_o.RemotePort" />
+            </label>
+        </div>
+        <p class="hint">
+            @(_o.Mode == ProxyMode.Client
+                ? "The Server proxy (Service2) public host and port."
+                : "The local WireGuard server, usually 127.0.0.1 and its listen port.")
+        </p>
+
+        <div class="row">
+            <label class="field grow">
+                <span>Obfuscation</span>
+                <select @bind="_o.Transform">
+                    <option value="xor">xor (keyed stream)</option>
+                    <option value="simplexor">simplexor (length-preserving)</option>
+                    <option value="none">none (plain relay)</option>
+                </select>
+            </label>
+            <label class="field port">
+                <span>Max padding</span>
+                <input type="number" min="0" max="1024" @bind="_o.MaxPadding" />
+            </label>
+        </div>
+
+        <label class="field">
+            <span>Pre-shared key <em>(must match the other end)</em></span>
+            <input type="password" @bind="_o.PreSharedKey" placeholder="long random secret" />
+        </label>
+
+        @if (_o.Mode == ProxyMode.Server)
+        {
+            <label class="field">
+                <span>Idle session timeout (seconds)</span>
+                <input type="number" min="5" max="3600" @bind="_o.IdleTimeoutSeconds" />
+            </label>
+        }
+    </fieldset>
+
+    @if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+    }
+
+    <div class="actions">
+        @if (!State.Running)
+        {
+            <button class="primary" @onclick="StartAsync">Start forwarding</button>
+        }
+        else
+        {
+            <button class="stop" @onclick="StopClicked">Stop</button>
+        }
+    </div>
+
+    <p class="foot">Obfuscation hides traffic shape from simple inspection. It is not a
+        substitute for WireGuard's own encryption — keep your WireGuard keys secret.</p>
+</div>
+
+@code {
+    private ProxyOptions _o = new();
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _o = Store.Load();
+        State.Changed += OnStateChanged;
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private void StartAsync()
+    {
+        _error = null;
+        try
+        {
+            _o.Validate();
+            Store.Save(_o);
+            Controller.Start(_o);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void StopClicked() => Controller.Stop();
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}
