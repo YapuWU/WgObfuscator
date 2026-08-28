@@ -16,12 +16,12 @@ public sealed class AndroidProxyController : IProxyController
 
     public bool IsRunning => _state.Running;
 
-    public void Start(ProxyOptions options)
+    public void Start(ProxyOptions options, string? profileName = null)
     {
         var context = Application.Context;
         var intent = new Intent(context, typeof(ForwarderService));
         intent.SetAction(ForwarderService.ActionStart);
-        ProxyOptionsSerializer.Write(intent, options);
+        ProxyOptionsSerializer.Write(intent, options, profileName);
 
         if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
             context.StartForegroundService(intent);

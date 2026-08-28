@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json.Serialization;
 
 namespace WgObfuscator.Core;
 
@@ -61,8 +62,10 @@ public sealed class ProxyOptions
     /// <summary>Maximum size of a single (decoded) datagram we handle.</summary>
     public int MaxDatagramSize { get; set; } = 4096;
 
+    [JsonIgnore]
     public IPEndPoint ListenEndPoint => new(ResolveAddress(ListenAddress), ListenPort);
 
+    [JsonIgnore]
     public IPEndPoint RemoteEndPoint => new(ResolveAddress(RemoteAddress), RemotePort);
 
     public void Validate()

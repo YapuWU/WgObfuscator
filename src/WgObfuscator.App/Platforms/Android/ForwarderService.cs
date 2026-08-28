@@ -27,6 +27,7 @@ public sealed class ForwarderService : Service
 
     private CancellationTokenSource? _cts;
     private Task? _task;
+    private string _profileName = "";
 
     public override IBinder? OnBind(Intent? intent) => null;
 
@@ -42,6 +43,9 @@ public sealed class ForwarderService : Service
         }
 
         // Default / ActionStart: bring up the foreground notification then start forwarding.
+        if (intent is not null)
+            _profileName = ProxyOptionsSerializer.ReadName(intent);
+
         CreateChannelIfNeeded();
         StartForegroundCompat();
 
@@ -65,7 +69,8 @@ public sealed class ForwarderService : Service
         {
             try
             {
-                state?.Set(true, $"Running ({options.Mode})");
+                var label = string.IsNullOrWhiteSpace(_profileName) ? "" : $"[{_profileName}] ";
+                state?.Set(true, $"{label}Running ({options.Mode})");
                 var proxy = new UdpProxy(options, NullLogger.Instance);
                 await proxy.RunAsync(ct).ConfigureAwait(false);
             }
@@ -118,9 +123,13 @@ public sealed class ForwarderService : Service
             : PendingIntentFlags.UpdateCurrent;
         var pending = PendingIntent.GetActivity(this, 0, tapIntent, flags);
 
+        var contentText = string.IsNullOrWhiteSpace(_profileName)
+            ? "Forwarding traffic"
+            : $"Forwarding traffic — {_profileName}";
+
         var notification = new NotificationCompat.Builder(this, ChannelId)
             .SetContentTitle("WG Obfuscator")
-            .SetContentText("Forwarding traffic")
+            .SetContentText(contentText)
             .SetSmallIcon(global::Android.Resource.Drawable.IcDialogInfo)
             .SetOngoing(true)
             .SetContentIntent(pending)

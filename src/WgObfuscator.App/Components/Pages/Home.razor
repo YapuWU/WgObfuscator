@@ -31,24 +31,47 @@
 
     <fieldset class="card" disabled="@State.Running">
         <label class="field">
+            <span>Profile</span>
+            <div class="row">
+                <select class="grow" value="@_current.Id" @onchange="OnProfileChanged">
+                    @foreach (var p in _profiles)
+                    {
+                        <option value="@p.Id">@p.Name</option>
+                    }
+                </select>
+                <button type="button" class="icon-btn" title="Add a new profile" @onclick="AddProfile">＋</button>
+                <button type="button" class="icon-btn danger" title="Delete this profile"
+                        disabled="@(_profiles.Count <= 1)" @onclick="DeleteProfile">🗑</button>
+            </div>
+        </label>
+        <label class="field">
+            <span>Profile name</span>
+            <input @bind="_current.Name" @bind:event="oninput" @bind:after="Persist"
+                   placeholder="e.g. Home VPS" />
+        </label>
+        <p class="hint">Keep several configurations and pick one to start — no need to retype.</p>
+    </fieldset>
+
+    <fieldset class="card" disabled="@State.Running">
+        <label class="field">
             <span>Role</span>
             <div class="seg">
                 <button type="button" class="@(_o.Mode == ProxyMode.Client ? "sel" : "")"
-                        @onclick="() => _o.Mode = ProxyMode.Client">Client (on node A)</button>
+                        @onclick="() => SetMode(ProxyMode.Client)">Client (on node A)</button>
                 <button type="button" class="@(_o.Mode == ProxyMode.Server ? "sel" : "")"
-                        @onclick="() => _o.Mode = ProxyMode.Server">Server (on node B)</button>
+                        @onclick="() => SetMode(ProxyMode.Server)">Server (on node B)</button>
             </div>
         </label>
 
         <div class="row">
             <label class="field grow">
                 <span>Listen address</span>
-                <input @bind="_o.ListenAddress"
+                <input @bind="_o.ListenAddress" @bind:after="Persist"
                        placeholder="@(_o.Mode == ProxyMode.Client ? "127.0.0.1" : "0.0.0.0")" />
             </label>
             <label class="field port">
                 <span>Listen port</span>
-                <input type="number" min="1" max="65535" @bind="_o.ListenPort" />
+                <input type="number" min="1" max="65535" @bind="_o.ListenPort" @bind:after="Persist" />
             </label>
         </div>
         <p class="hint">
@@ -60,12 +83,12 @@
         <div class="row">
             <label class="field grow">
                 <span>Remote address</span>
-                <input @bind="_o.RemoteAddress"
+                <input @bind="_o.RemoteAddress" @bind:after="Persist"
                        placeholder="@(_o.Mode == ProxyMode.Client ? "vps.example.com" : "127.0.0.1")" />
             </label>
             <label class="field port">
                 <span>Remote port</span>
-                <input type="number" min="1" max="65535" @bind="_o.RemotePort" />
+                <input type="number" min="1" max="65535" @bind="_o.RemotePort" @bind:after="Persist" />
             </label>
         </div>
         <p class="hint">
@@ -77,7 +100,7 @@
         <div class="row">
             <label class="field grow">
                 <span>Obfuscation</span>
-                <select @bind="_o.Transform">
+                <select @bind="_o.Transform" @bind:after="Persist">
                     <option value="xor">xor (keyed stream)</option>
                     <option value="simplexor">simplexor (length-preserving)</option>
                     <option value="none">none (plain relay)</option>
@@ -85,20 +108,21 @@
             </label>
             <label class="field port">
                 <span>Max padding</span>
-                <input type="number" min="0" max="1024" @bind="_o.MaxPadding" />
+                <input type="number" min="0" max="1024" @bind="_o.MaxPadding" @bind:after="Persist" />
             </label>
         </div>
 
         <label class="field">
             <span>Pre-shared key <em>(must match the other end)</em></span>
-            <input type="password" @bind="_o.PreSharedKey" placeholder="long random secret" />
+            <input type="password" @bind="_o.PreSharedKey" @bind:after="Persist"
+                   placeholder="long random secret" />
         </label>
 
         @if (_o.Mode == ProxyMode.Server)
         {
             <label class="field">
                 <span>Idle session timeout (seconds)</span>
-                <input type="number" min="5" max="3600" @bind="_o.IdleTimeoutSeconds" />
+                <input type="number" min="5" max="3600" @bind="_o.IdleTimeoutSeconds" @bind:after="Persist" />
             </label>
         }
     </fieldset>
@@ -111,7 +135,7 @@
     <div class="actions">
         @if (!State.Running)
         {
-            <button class="primary" @onclick="StartAsync">Start forwarding</button>
+            <button class="primary" @onclick="StartClicked">Start “@_current.Name”</button>
         }
         else
         {
@@ -124,25 +148,90 @@
 </div>
 
 @code {
-    private ProxyOptions _o = new();
+    private List<ProxyProfile> _profiles = new();
+    private ProxyProfile _current = new();
     private string? _error;
+
+    // The form edits the currently selected profile's settings directly.
+    private ProxyOptions _o => _current.Options;
 
     protected override void OnInitialized()
     {
-        _o = Store.Load();
+        _profiles = Store.LoadProfiles();
+        var selectedId = Store.SelectedProfileId;
+        _current = _profiles.FirstOrDefault(p => p.Id == selectedId) ?? _profiles[0];
+        Store.SelectedProfileId = _current.Id;
         State.Changed += OnStateChanged;
     }
 
     private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
-    private void StartAsync()
+    /// <summary>Persist the whole profile list so edits survive an app restart.</summary>
+    private void Persist() => Store.SaveProfiles(_profiles);
+
+    private void SetMode(ProxyMode mode)
+    {
+        _o.Mode = mode;
+        Persist();
+    }
+
+    private void OnProfileChanged(ChangeEventArgs e)
+    {
+        if (State.Running) return;
+        Persist(); // keep edits made to the outgoing profile
+        var id = e.Value?.ToString();
+        var next = _profiles.FirstOrDefault(p => p.Id == id);
+        if (next is not null)
+        {
+            _current = next;
+            Store.SelectedProfileId = _current.Id;
+            _error = null;
+        }
+    }
+
+    private void AddProfile()
+    {
+        if (State.Running) return;
+        Persist();
+        var profile = new ProxyProfile { Name = NextProfileName() };
+        _profiles.Add(profile);
+        _current = profile;
+        Store.SelectedProfileId = _current.Id;
+        Persist();
+        _error = null;
+    }
+
+    private void DeleteProfile()
+    {
+        if (State.Running || _profiles.Count <= 1) return;
+        _profiles.Remove(_current);
+        _current = _profiles[0];
+        Store.SelectedProfileId = _current.Id;
+        Persist();
+        _error = null;
+    }
+
+    private string NextProfileName()
+    {
+        for (var i = _profiles.Count + 1; ; i++)
+        {
+            var name = $"Profile {i}";
+            if (!_profiles.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return name;
+        }
+    }
+
+    private void StartClicked()
     {
         _error = null;
         try
         {
+            if (string.IsNullOrWhiteSpace(_current.Name))
+                _current.Name = "Unnamed";
             _o.Validate();
-            Store.Save(_o);
-            Controller.Start(_o);
+            Persist();
+            Store.SelectedProfileId = _current.Id;
+            Controller.Start(_o, _current.Name);
         }
         catch (Exception ex)
         {
@@ -152,5 +241,9 @@
 
     private void StopClicked() => Controller.Stop();
 
-    public void Dispose() => State.Changed -= OnStateChanged;
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        Persist();
+    }
 }

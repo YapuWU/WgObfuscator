@@ -183,6 +183,26 @@ h1 {
     background: rgba(242,166,90,0.08);
 }
 
+/* Profile picker icon buttons (sit next to the profile <select>) */
+.icon-btn {
+    flex: 0 0 auto;
+    width: 44px;
+    padding: 0;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 10px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.icon-btn:hover { border-color: var(--port); }
+.icon-btn.danger { color: var(--danger); }
+.icon-btn.danger:hover { border-color: var(--danger); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+.icon-btn:disabled:hover { border-color: var(--line); }
+.row select.grow { min-width: 0; }
+
 /* Actions */
 .actions { margin-bottom: 16px; }
 .actions button {

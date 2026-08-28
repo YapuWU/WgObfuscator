@@ -16,9 +16,11 @@ internal static class ProxyOptionsSerializer
     private const string E_Key = "key";
     private const string E_Padding = "maxPadding";
     private const string E_Idle = "idleTimeout";
+    private const string E_Name = "profileName";
 
-    public static void Write(Intent intent, ProxyOptions o)
+    public static void Write(Intent intent, ProxyOptions o, string? profileName = null)
     {
+        intent.PutExtra(E_Name, profileName ?? "");
         intent.PutExtra(E_Mode, o.Mode.ToString());
         intent.PutExtra(E_ListenAddr, o.ListenAddress ?? "");
         intent.PutExtra(E_ListenPort, o.ListenPort);
@@ -29,6 +31,8 @@ internal static class ProxyOptionsSerializer
         intent.PutExtra(E_Padding, o.MaxPadding);
         intent.PutExtra(E_Idle, o.IdleTimeoutSeconds);
     }
+
+    public static string ReadName(Intent intent) => intent.GetStringExtra(E_Name) ?? "";
 
     public static ProxyOptions Read(Intent intent)
     {
