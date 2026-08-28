@@ -41,7 +41,7 @@ WgObfuscator/
 │   │   ├── ProxyHostedService.cs
 │   │   └── appsettings.json
 │   └── WgObfuscator.App/           # .NET MAUI Blazor Hybrid（Android 后台服务）
-│       ├── Components/Pages/Home.razor   # 配置界面
+│       ├── Components/Pages/Home.razor   # 配置界面（支持多套配置切换）
 │       ├── Services/               # 控制器 / 状态 / 设置持久化
 │       └── Platforms/Android/      # 前台 Service、Manifest、权限
 └── deploy/
@@ -177,7 +177,19 @@ dotnet publish src/WgObfuscator.App/WgObfuscator.App.csproj -f net10.0-android -
 
 ### 5.2 使用
 
-打开 App → 选择角色（手机端通常是 **Client**）→ 填写本地监听地址端口、远端 Service2 地址端口、混淆方式与预共享密钥 → 点击 **Start forwarding**。服务以**前台 Service**运行（带常驻通知），息屏/切后台仍继续转发。
+打开 App → 选择角色（手机端通常是 **Client**）→ 填写本地监听地址端口、远端 Service2 地址端口、混淆方式与预共享密钥 → 点击 **Start** 启动当前配置。服务以**前台 Service**运行（带常驻通知），息屏/切后台仍继续转发。
+
+#### 多套配置（Profiles）
+
+顶部的 **Profile** 区可以保存多套配置，每次只需选择一套即可启动，无需重新输入：
+
+- **切换**：点 Profile 下拉框选择已保存的配置，下方表单会立即切换到该配置的内容。
+- **新建**：点 **＋** 新建一套配置（自动命名 `Profile N`，可在 “Profile name” 里改名，例如 `Home VPS`、`公司出口`）。
+- **删除**：点 **🗑** 删除当前配置（至少保留一套）。
+- **保存**：所有改动（含改名、切换、启动）都会自动写入手机本地存储，重启 App 后仍在；App 还会记住你上次选择的那一套。
+- **启动按钮**会显示当前选中的配置名（如 `Start "Home VPS"`），前台通知与状态栏也会标注正在运行的配置名，便于区分。
+
+> 一次只运行一套配置：要切换到另一套，请先 **Stop**，再选择目标配置并 **Start**（运行中表单与 Profile 选择均为禁用状态）。旧版本的单套配置会在首次升级时自动迁移为名为 `Default` 的配置。
 
 App 首次启动会在 Android 13+ 请求通知权限（前台服务通知所需）。
 

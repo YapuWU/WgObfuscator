@@ -18,17 +18,19 @@ public sealed class InProcessProxyController : IProxyController
 
     public bool IsRunning => _cts is { IsCancellationRequested: false };
 
-    public void Start(ProxyOptions options)
+    public void Start(ProxyOptions options, string? profileName = null)
     {
         if (IsRunning) return;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
 
+        var label = string.IsNullOrWhiteSpace(profileName) ? "" : $"[{profileName}] ";
+
         _task = Task.Run(async () =>
         {
             try
             {
-                _state.Set(true, $"Running ({options.Mode}) {options.ListenAddress}:{options.ListenPort} -> {options.RemoteAddress}:{options.RemotePort}");
+                _state.Set(true, $"{label}Running ({options.Mode}) {options.ListenAddress}:{options.ListenPort} -> {options.RemoteAddress}:{options.RemotePort}");
                 var proxy = new UdpProxy(options, NullLogger.Instance);
                 await proxy.RunAsync(ct).ConfigureAwait(false);
             }
